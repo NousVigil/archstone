@@ -169,6 +169,10 @@ All decision records: [`docs/adr/`](docs/adr/).
 through a capability compiled by Archstone — real catalog, prices computed live by their own
 backend. [Case study](CASE-STUDY.md).
 
+**[LowRoll](https://lowroll.ro/mcp)**, a game wishlist with price alerts for players in Romania,
+serves `https://mcp.lowroll.ro/mcp`: an AI assistant can search its catalog and compare prices with
+no account, and, once the person connects their own, list their games and add to them.
+
 ## Why a compiler, and not an MCP server
 
 The first MCP server is an afternoon's work. The fifth — ChatGPT, Gemini and whatever ships
