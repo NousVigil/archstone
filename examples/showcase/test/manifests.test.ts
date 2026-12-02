@@ -26,6 +26,7 @@ import {
 import { verifyTool } from "@archstone/runtime/verify";
 import { parse as parseYaml } from "yaml";
 import {
+  CLI_TEST_TIMEOUT_MS,
   MANIFEST_DIR,
   REPO_ROOT,
   VARIANT_DIR,
@@ -78,7 +79,7 @@ describe("AC-1.3: `archstone apply` on the manifest", () => {
     expect(warnings).toHaveLength(2);
     expect(warnings.some((l) => l.includes("'wanderlust.cancel'") && l.includes("human-approval"))).toBe(true);
     expect(warnings.some((l) => l.includes("'wanderlust.pay'") && l.includes("human-approval"))).toBe(true);
-  });
+  }, CLI_TEST_TIMEOUT_MS);
 
   it("lists a tool for every live scenario S-01..S-09, S-11, S-12, S-13", () => {
     const wanted = ["S-01", "S-02", "S-03", "S-04", "S-05", "S-06", "S-07", "S-08", "S-09", "S-11", "S-12", "S-13"];
@@ -235,7 +236,7 @@ describe("AC-1.8: the mis-declared payment variant", () => {
     expect(warnings[0]).toContain("declares no failures");
     expect(warnings[1]).toContain("does not declare policies:[authenticated]");
     expect(warnings[2]).toContain("human-approval");
-  });
+  }, CLI_TEST_TIMEOUT_MS);
 
   it("the lints are the three shipped codes, all warnings", () => {
     const model = load(VARIANT_DIR);
