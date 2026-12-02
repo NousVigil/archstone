@@ -17,17 +17,37 @@ npm install -g @archstone/cli
 ## Usage
 
 ```bash
-# Compile a manifest: parse -> validate -> lower to IR, print a human report
-archstone apply path/to/manifest
+# Draft a manifest from an OpenAPI document (or from Postgres: --source postgres --dsn-env <VAR>)
+archstone init openapi.yaml --out manifest
 
-# Serve the compiled tools to an AI agent as MCP over stdio
+# Compile a manifest: parse -> validate -> lower to IR, print a human report.
+# --exposure shows what a model sees and what it never sees
+archstone apply path/to/manifest [--exposure]
+
+# Compile a manifest to a standalone IR artifact (archstone.ir.json by default)
+archstone build path/to/manifest [--out path]
+
+# Serve the compiled tools to an AI agent as MCP over stdio, or over HTTP with a bearer token
 archstone serve path/to/manifest
+archstone serve --http path/to/manifest --token <value>
 
 # Replay a binding's golden fixture against the live backend; detect provider drift
 archstone verify path/to/manifest
 
-# Compile a manifest to a standalone IR artifact (archstone.ir.json by default)
-archstone build path/to/manifest [--out path]
+# What changed for an agent between two declarations; exits 1 if a change is breaking
+archstone diff <before> <after>
+
+# Offline pre-production checks
+archstone doctor path/to/manifest
+
+# Declare a field the backend started returning (interactive)
+archstone adopt path/to/manifest
+
+# Record a contract for existing read bindings, one live request each (interactive)
+archstone record path/to/manifest
+
+# Read your own execution audit records; nothing is uploaded
+archstone audit <file...>
 ```
 
 A manifest directory contains `capabilities.yaml`, `*.capability.yaml`, `*.resource.yaml`,

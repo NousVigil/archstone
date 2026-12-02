@@ -1,6 +1,6 @@
 # Demo — Wanderlust Travel in Claude, with zero manual integration
 
-The whole integration is [12 lines of CDL](../manifests/tourism/tourism.search.capability.yaml). No MCP server was hand-written, no HTTP glue. `archstone` compiles it and serves it as an MCP tool Claude can call.
+The whole integration is [one short CDL capability](../manifests/tourism/tourism.search.capability.yaml) and its binding. No MCP server was hand-written, no HTTP glue. `archstone` compiles it and serves it as an MCP tool Claude can call.
 
 ## What you'll show (≈3 minutes)
 
@@ -17,7 +17,7 @@ The whole integration is [12 lines of CDL](../manifests/tourism/tourism.search.c
 4. **Serve it to Claude** — see the config below, restart Claude Desktop.
 5. **Ask Claude:** *"Family of 4, beach, first week of July, under €2000 — find us a place to stay."*
    Claude discovers `tourism_search`, calls it, and the backend returns real availability.
-6. **Punchline:** *"No integration code was written. Just 12 lines of CDL."*
+6. **Punchline:** *"No integration code was written. Just a short CDL file."*
 
 ## Claude Desktop config
 
