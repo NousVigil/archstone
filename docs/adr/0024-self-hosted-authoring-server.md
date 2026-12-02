@@ -1,6 +1,6 @@
 # ADR-0024: The Authoring Server Is Self-Hosted, and a Person Approves What It Does
 
-**Status:** Proposed (2026-12-02) — nothing described here is built yet
+**Status:** ✅ Accepted (2026-12-02) — nothing described here is built yet
 **Date:** 2026-12-02
 **Deciders:** Adrian Bratulescu
 **Related:** [ADR-0005](0005-open-core-boundary-artifact-guarantee.md) · [ADR-0008](0008-undeclared-provider-data-never-reaches-a-model.md) · [CDL Specification](../cdl-specification.md)

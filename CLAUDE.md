@@ -84,7 +84,7 @@ Layer rules that are not style preferences:
 - CDL is business-only. URLs, auth and HTTP verbs belong in a binding, never in a
   `*.capability.yaml`.
 - The authoring server (`archstone author`,
-  [ADR-0024](docs/adr/0024-self-hosted-authoring-server.md), Proposed, not built yet) is a tool
+  [ADR-0024](docs/adr/0024-self-hosted-authoring-server.md), not built yet) is a tool
   surface over the compiler, not an emitter: a hand-defined tool list, never derived from an IR. Its
   listener, sign-in and approvals stay in `packages/cli`, out of the compiler, IR and runtime; one
   transport module there imports the MCP server SDK and one auth module imports its `server/auth`.
