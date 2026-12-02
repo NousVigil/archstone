@@ -767,6 +767,25 @@ Two things worth internalising before you deploy anything:
 Cloudflare is the worked example, not a requirement. The same handler runs on any runtime that
 speaks Web-standard `Request`/`Response`; on Node, `archstone serve --http` does it directly.
 
+#### `archstone serve --http` behind a reverse proxy
+
+`serve --http` speaks plain HTTP. For anything beyond your own machine, terminate TLS in front of
+it, in a reverse proxy or an ingress.
+
+It listens on `127.0.0.1` by default, which is all a proxy on the same host needs:
+
+```bash
+export ARCHSTONE_HTTP_TOKEN="$(openssl rand -hex 32)"   # give the same value to your MCP client
+archstone serve --http ./my-manifest-dir --port 8787    # proxy to http://127.0.0.1:8787
+```
+
+To listen elsewhere, pass `--host <addr>` or set `ARCHSTONE_HTTP_HOST` (the flag wins). The
+startup log states the address actually bound, and warns when it is not a loopback address.
+
+In a container, a proxy or a published port cannot reach the container's own loopback, so start
+with `--host 0.0.0.0` (or `ARCHSTONE_HTTP_HOST=0.0.0.0`). When the proxy runs on the Docker host,
+publish the port to the host's loopback only: `-p 127.0.0.1:8787:8787`.
+
 ### Local models (Ollama, LM Studio, or any other MCP client)
 
 `archstone serve` is a standard stdio MCP server — it doesn't know or care whether the peer
@@ -1815,20 +1834,22 @@ value.
 
 The CLI's `archstone serve --http` command does the same work: it compiles your manifest,
 builds a Registry, and wraps it in the same HTTP handler machinery. You use `--http` when you
-want Archstone itself to own the server. You use the embedded SDK (`fromIR()` + `mcpHandler()`)
+want Archstone itself to own the server (see [behind a reverse
+proxy](#archstone-serve---http-behind-a-reverse-proxy) for `--host` and TLS). You use the embedded SDK (`fromIR()` + `mcpHandler()`)
 when you want to run the handler inside your own application — giving you full control over
 how it's deployed, scaled, and integrated with your existing stack.
 
 ```bash
-# Archstone runs the HTTP server for you
-archstone serve --http ./my-manifest-dir --port 8787 --token "my-secret"
+# Archstone runs the HTTP server for you (plain HTTP, on 127.0.0.1 unless --host says otherwise)
+export ARCHSTONE_HTTP_TOKEN="$(openssl rand -hex 32)"
+archstone serve --http ./my-manifest-dir --port 8787
 
 # vs.
 
 # You run the HTTP server; Archstone is just a dependency
 // In your app.ts:
 const archstone = fromIR(compiledArtifact);
-const handler = mcpHandler(archstone, { bearerToken: "my-secret" });
+const handler = mcpHandler(archstone, { bearerToken: process.env.ARCHSTONE_HTTP_TOKEN });
 // Mount handler on your framework of choice
 ```
 
