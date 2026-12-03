@@ -21,7 +21,7 @@
 // header or body text, so nothing here can reach a result or a log line.
 
 import { lookup as dnsLookup } from "node:dns/promises";
-import { Agent as HttpAgent, request as httpRequest, type IncomingMessage } from "node:http";
+import { Agent as HttpAgent, request as httpRequest, type ClientRequest, type IncomingMessage } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { FetchLike } from "@archstone/emitter-support";
@@ -138,7 +138,7 @@ function exchange({ url, host, addresses, method, headers, body, signal, maxByte
     if (signal.aborted) return reject(signal.reason);
 
     const send = secure ? httpsRequest : httpRequest;
-    const req = send({
+    const requestOptions = {
       protocol: url.protocol,
       hostname: host,
       port: url.port || (secure ? 443 : 80),
@@ -149,7 +149,14 @@ function exchange({ url, host, addresses, method, headers, body, signal, maxByte
       // A new agent per request: no connection reuse, and no proxy from the environment.
       agent: secure ? new HttpsAgent({ keepAlive: false }) : new HttpAgent({ keepAlive: false }),
       ...(secure ? { servername: isIP(host) ? "" : host, rejectUnauthorized: true } : {}),
-    });
+    };
+    let req: ClientRequest;
+    try {
+      req = send(requestOptions);
+    } catch {
+      // Node validates the request here, and its error names the offending header.
+      return reject(new GuardedFetchError("EUNSUPPORTEDREQUEST"));
+    }
 
     const fail = (err: unknown): void => {
       signal.removeEventListener("abort", onAbort);
@@ -227,11 +234,18 @@ export function createGuardedFetch(options: GuardedFetchOptions): FetchLike {
   const resolveHost = options.resolveHost ?? systemResolve;
 
   return async (input, init) => {
-    const deadline = new AbortController();
-    const timer = setTimeout(() => deadline.abort(new GuardedFetchError("ETIMEDOUT")), timeoutMs);
+    // One signal per call, aborted by the deadline or by the caller's. Every listener below sits on
+    // it and goes away with it; the one on the caller's signal, which may outlive many calls, is
+    // removed when this call ends. (An `AbortSignal.any` composite with a listener left on it is
+    // kept alive, with everything the listener closes over, for as long as its sources are.)
+    const call = new AbortController();
+    const { signal } = call;
+    const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    const forward = (): void => call.abort(callerSignal?.reason);
+    callerSignal?.addEventListener("abort", forward, { once: true });
+    const timer = setTimeout(() => call.abort(new GuardedFetchError("ETIMEDOUT")), timeoutMs);
     try {
-      const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
-      const signal = callerSignal ? AbortSignal.any([callerSignal, deadline.signal]) : deadline.signal;
+      if (callerSignal?.aborted) forward();
       signal.throwIfAborted();
       const aborted = new Promise<never>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
@@ -256,7 +270,7 @@ export function createGuardedFetch(options: GuardedFetchOptions): FetchLike {
       let request: Request;
       let body: Uint8Array | undefined;
       try {
-        request = new Request(input instanceof Request ? input : url.href, { ...init, signal: undefined });
+        request = new Request(input instanceof Request ? input : url.href, { ...init, signal: null });
         body = request.body ? new Uint8Array(await within(request.arrayBuffer())) : undefined;
       } catch {
         signal.throwIfAborted();
@@ -294,6 +308,7 @@ export function createGuardedFetch(options: GuardedFetchOptions): FetchLike {
       return await exchange({ url, host, addresses, method, headers, body, signal, maxBytes });
     } finally {
       clearTimeout(timer);
+      callerSignal?.removeEventListener("abort", forward);
     }
   };
 }

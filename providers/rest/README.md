@@ -16,7 +16,6 @@ this package directly.
 trust. Pass it as `InvokeOptions.fetchImpl`; nothing changes unless you do.
 
 ```ts
-import { invokeRest } from "@archstone/provider-rest";
 import { createGuardedFetch } from "@archstone/provider-rest/guarded-fetch";
 
 const fetchImpl = createGuardedFetch({ allowedHosts: ["api.example.com", "*.core.example.com"] });
@@ -24,6 +23,9 @@ const fetchImpl = createGuardedFetch({ allowedHosts: ["api.example.com", "*.core
 
 - Only listed hosts are contacted: an exact hostname or IP literal, or `*.suffix`. An empty list
   sends nothing.
+- An entry is compared as text, ignoring case, with the hostname as the URL parser writes it, and
+  one written any other way matches nothing: use `::1` or `[::1]`, not `0:0:0:0:0:0:0:1`, and the
+  punycode form `xn--bcher-kva.example`, not `bücher.example`. `new URL(url).hostname` shows the form.
 - The address connected to is the one that was checked. Link-local, cloud metadata, unspecified,
   multicast and unrecognised ranges are always refused. Private and loopback addresses are allowed
   only for an exactly listed host, and plain `http` only to such an address.

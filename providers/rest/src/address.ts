@@ -60,7 +60,8 @@ function isMetadataV6(g: number[]): boolean {
   const full = g.join(":");
   return (
     full === groupsOf("fd20:ce::254").join(":") || // Google Cloud
-    full === groupsOf("fd00:c1::a9fe:a9fe").join(":") // Oracle Cloud
+    full === groupsOf("fd00:c1::a9fe:a9fe").join(":") || // Oracle Cloud
+    full === groupsOf("fd00:42::42").join(":") // Scaleway, as documented for cloud-init's datasource
   );
 }
 

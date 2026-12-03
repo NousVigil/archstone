@@ -6,6 +6,9 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
+import { getEventListeners } from "node:events";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import type { IRDecisionGate, IRTool } from "@archstone/compiler";
 import { askApproval, invokeRest } from "../src/index";
 import { createGuardedFetch, type GuardedFetchOptions } from "../src/guarded-fetch";
@@ -422,5 +425,75 @@ describe("guarded fetch as InvokeOptions.fetchImpl", () => {
     } finally {
       stderr.mockRestore();
     }
+  });
+});
+
+describe("guarded fetch — a caller signal that outlives many calls", () => {
+  it("keeps no request body after a call has finished", async () => {
+    setFlagsFromString("--expose-gc");
+    const gc = runInNewContext("gc") as () => void;
+    const retained = async () => {
+      for (let i = 0; i < 5; i++) {
+        gc();
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      return process.memoryUsage().arrayBuffers;
+    };
+
+    const caller = new AbortController();
+    const fetchImpl = guarded();
+    const before = await retained();
+    // 50 bodies of 200 kB: 10 MB if every one is kept.
+    for (let i = 0; i < 50; i++) await (await fetchImpl(local("/ok"), { method: "POST", body: "x".repeat(200_000), signal: caller.signal })).text();
+    hits = [];
+    expect((await retained()) - before).toBeLessThan(3_000_000);
+  });
+
+  it("leaves no listener on it, whether the call succeeds or fails", async () => {
+    const caller = new AbortController();
+    await guarded()(local("/ok"), { signal: caller.signal });
+    await codeOf(guarded()(local("/redirect"), { signal: caller.signal }));
+    await codeOf(guarded()(named("not-listed.test"), { signal: caller.signal }));
+    expect(getEventListeners(caller.signal, "abort")).toHaveLength(0);
+  });
+
+  it("still ends a call in flight with the caller's own reason, also for a Request input", async () => {
+    for (const asRequest of [false, true]) {
+      const caller = new AbortController();
+      const reason = new Error("stop");
+      const work = asRequest
+        ? guarded()(new Request(local("/silent"), { signal: caller.signal }))
+        : guarded()(local("/silent"), { signal: caller.signal });
+      setTimeout(() => caller.abort(reason), 20);
+      await expect(work).rejects.toBe(reason);
+    }
+  });
+});
+
+describe("guarded fetch — a request Node cannot send", () => {
+  it.each(["\x01", "\x0b", "\x1b", "\x7f"])("reports a header value holding %j without naming the header", async (ch) => {
+    const work = guarded()(local("/ok"), { headers: { "x-secret-name": `secret${ch}value` } });
+    const err = (await work.catch((e: unknown) => e)) as Error & { code?: string };
+    expect(err.message).not.toMatch(/secret/i);
+    expect([err.name, err.code]).toEqual(["GuardedFetchError", "EUNSUPPORTEDREQUEST"]);
+    expect(await codeOf(guarded()(local("/ok"), { headers: { "x-a": ch + "a" } }))).toBe("EUNSUPPORTEDREQUEST");
+    expect(hits).toHaveLength(0);
+  });
+});
+
+// Pins what the README says about the form of a list entry.
+describe("guarded fetch — the form of an allow-list entry", () => {
+  it.each([
+    ["0:0:0:0:0:0:0:1", "http://[::1]/"],
+    ["b\u00fccher.example", "https://b\u00fccher.example/"],
+  ])("does not match %s written other than as the URL parser writes it", async (entry, url) => {
+    const resolveHost = resolvesTo("127.0.0.1");
+    expect(await codeOf(createGuardedFetch({ allowedHosts: [entry], resolveHost })(url))).toBe("EHOSTNOTLISTED");
+    expect(resolveHost).not.toHaveBeenCalled();
+  });
+
+  it("matches the punycode form of an IDN host", async () => {
+    const fetchImpl = createGuardedFetch({ allowedHosts: ["xn--bcher-kva.example"], resolveHost: resolvesTo("127.0.0.1") });
+    expect((await fetchImpl(`http://b\u00fccher.example:${port}/ok`)).status).toBe(200);
   });
 });
