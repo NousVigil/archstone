@@ -8,10 +8,6 @@ allowBuilds:
   sharp: false
   workerd: true
 
-minimumReleaseAgeExclude:
-  - miniflare@5.20260910.0-alpha
-  - wrangler@4.131.0
-
 # Security remediation (issue #92): tsup@8.5.1 — the latest release — pins
 # esbuild ^0.27.0, so esbuild >= 0.28.1 cannot be reached by natural resolution.
 # Scoped to the ^0.27.0 range only; every other esbuild consumer (tsx, vite,
@@ -19,3 +15,7 @@ minimumReleaseAgeExclude:
 # published @archstone/* package.
 overrides:
   esbuild@^0.27.0: ^0.28.1
+  # miniflare pins ws exactly (8.21.0, still the pin in wrangler 4.170.0), so the
+  # patched 8.23.0 (GHSA-37g9-w4hg-h9qr) cannot be reached by natural resolution.
+  # Dev-only, through wrangler in the demo worker. Remove once miniflare moves.
+  ws@8.21.0: ^8.23.0
