@@ -27,9 +27,8 @@ archstone apply path/to/manifest [--exposure]
 # Compile a manifest to a standalone IR artifact (archstone.ir.json by default)
 archstone build path/to/manifest [--out path]
 
-# Serve the compiled tools to an AI agent as MCP over stdio, or over HTTP with a bearer token
+# Serve the compiled tools to an AI agent as MCP over stdio
 archstone serve path/to/manifest
-archstone serve --http path/to/manifest --token <value>
 
 # Serve them over HTTP instead (bearer token required; listens on 127.0.0.1:8787)
 export ARCHSTONE_HTTP_TOKEN="$(openssl rand -hex 32)"
