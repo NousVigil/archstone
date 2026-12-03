@@ -29,6 +29,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./guarded-fetch": {
+      "types": "./dist/guarded-fetch.d.ts",
+      "default": "./dist/guarded-fetch.js"
     }
   },
   "files": [
