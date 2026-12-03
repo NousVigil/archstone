@@ -560,6 +560,11 @@ export interface ContractRecording {
    * and correct the mapping. Absent when nothing was sent, the request failed, or the body was
    * empty. Keys are the provider's own and are reported as they are (ADR-0008 withholds values,
    * not field names).
+   *
+   * Untrusted and unbounded: key names are exactly as the provider sent them, and neither their
+   * number, their length nor the nesting they spell out is limited here. A consumer must bound the
+   * map before storing or forwarding it, and must treat every name as untrusted input (never as
+   * markup, an instruction or a safe identifier).
    */
   observedShape?: ShapeMap;
   fixture?: GoldenFixture;
