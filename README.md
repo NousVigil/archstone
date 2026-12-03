@@ -27,21 +27,21 @@ Open source, Apache-2.0.
 
 ## Try it — 60 seconds, nothing to install
 
-A capability compiled by Archstone is running live:
+Capabilities compiled by Archstone are running live:
 
 ```
 https://demo.archstone.dev/mcp
 ```
 
 - **Claude app** (web, desktop or mobile): **Settings** → **Connectors** → **Add custom
-  connector** → paste the URL, then ask about a trip. Works on the Free plan.
+  connector** → paste the URL, then ask about a trip to Lisbon. Works on the Free plan.
 - **Claude Code:**
 
   ```bash
   claude mcp add --transport http archstone-tourism https://demo.archstone.dev/mcp
   ```
 
-  The read-only tools need no key. The demo's booking tools do; its two public keys are listed in
+  The read-only tools need no key. Booking, paying and cancelling do; its two public keys are listed in
   [the showcase](examples/showcase/README.md#the-two-demo-keys-are-public). To send one, add the
   server with the header after the name and URL (`--header` takes every word that follows it, so
   placed earlier it swallows them):
@@ -51,9 +51,11 @@ https://demo.archstone.dev/mcp
     --header "Authorization: Bearer <key>"
   ```
 
-The whole integration behind it is
-[12 lines of business YAML](examples/manifests/tourism/tourism.search.capability.yaml) — no HTTP,
-no JSON Schema, no MCP SDK. Everything else was generated.
+Behind it is [the showcase](examples/showcase/README.md): a synthetic travel agency, with search,
+quote, booking and payment, over a backend that returns more than it should on purpose. Only what the
+manifest declares reaches the model. A capability is a
+[short business YAML file](examples/manifests/tourism/tourism.search.capability.yaml) — no HTTP, no
+JSON Schema, no MCP SDK. The tools are generated.
 
 Want this in front of your own systems? [hello@archstone.dev](mailto:hello@archstone.dev).
 
@@ -92,6 +94,7 @@ needs no checkout of this one
 | `archstone build <dir>` | Write a portable IR artifact for embedding |
 | `archstone serve <dir>` | Serve MCP tools over stdio; `--http --token <t>` for HTTP |
 | `archstone verify <dir>` | Replay recorded fixtures against the live backend and report drift; `--json` for CI |
+| `archstone diff <before> <after>` | What changed for an agent between two declarations (built artifacts or manifest directories); exits 1 if a change is breaking |
 | `archstone doctor <dir>` | Offline pre-production checklist |
 | `archstone adopt <dir>` | Declare a field the backend started returning (interactive) |
 | `archstone record <dir>` | Record a `contract:` for an existing manifest's read bindings, one live request each (interactive); `--rerecord <id>` replaces one |
@@ -166,6 +169,10 @@ All decision records: [`docs/adr/`](docs/adr/).
 through a capability compiled by Archstone — real catalog, prices computed live by their own
 backend. [Case study](CASE-STUDY.md).
 
+**[LowRoll](https://lowroll.ro/mcp)**, a game wishlist with price alerts for players in Romania,
+serves `https://mcp.lowroll.ro/mcp`: an AI assistant can search its catalog and compare prices with
+no account, and, once the person connects their own, list their games and add to them.
+
 ## Why a compiler, and not an MCP server
 
 The first MCP server is an afternoon's work. The fifth — ChatGPT, Gemini and whatever ships
@@ -194,6 +201,7 @@ multi-tenant hosting. See [ADR-0005](docs/adr/0005-open-core-boundary-artifact-g
 | Identity and principals | [`docs/IDENTITY.md`](docs/IDENTITY.md) |
 | Architecture decisions | [`docs/adr/`](docs/adr/) |
 | A Postgres database as a backend (`sql` connector) | [`docs/guides/sql-connector.md`](docs/guides/sql-connector.md) |
+| The live showcase and its scenarios | [`examples/showcase/README.md`](examples/showcase/README.md) |
 | End-to-end demo with Claude | [`examples/demo/README.md`](examples/demo/README.md) |
 | Supported versions | [`SUPPORT.md`](SUPPORT.md) |
 | Reporting a vulnerability | [`SECURITY.md`](SECURITY.md) — never a public issue |
