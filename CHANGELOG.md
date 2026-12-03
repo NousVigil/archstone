@@ -18,6 +18,80 @@ All notable changes to Archstone are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.37.0]
+
+### Added
+
+- **The examples run the `human-approval` gate end to end, with a reference endpoint to copy.** In the
+  Showcase, an agent asks a person to approve (`wanderlust.request-payment-approval`,
+  `wanderlust.request-cancellation-approval`), waits by reading `wanderlust.approval-status`, and
+  passes the approval id to `wanderlust.pay` or `wanderlust.cancel`. Both are now gated. The
+  synthetic agency serves `POST /v1/approvals/consume`, the endpoint Archstone asks: it matches the
+  approval to the capability, the principal and the full input, refuses a `null` principal, and
+  uses an `irreversible` approval up in the same step that answers `allowed`. A person decides on a
+  route no capability binds. The bank example gains the same flow for
+  `banking.initiate-transfer`. Scenario S-10 is no longer locked: it is a recorded transcript of the
+  whole flow. `docs/ONBOARDING.md` gains "Approval and consent". The call is refused unless the
+  deployer's endpoint answers `allowed` for it; single use is that endpoint's contract, which
+  Archstone cannot observe. `archstone serve` carries no principal today, so a gated `irreversible`
+  capability needs the embedded SDK or a host `resolveCaller`, as the demo Worker has (#165).
+- **Breaking, examples only:** `wanderlust.pay`, `wanderlust.cancel` and `banking.initiate-transfer`
+  take a new required `approval` input, and a call without an approval the deployer's endpoint
+  allows is refused.
+
+- **`human-approval` and `consent-required` are enforced.** A gated capability takes the approval
+  id as an ordinary required input, which the agent obtains through capabilities the deployer
+  authors. Its binding declares an `approval:` (or `consent:`) block: one authenticated `POST` to
+  the deployer's own endpoint, after the rate limit and before the provider. Archstone builds the
+  body itself: `{ version, token, capabilityId, effect, principal, approvalId, input }`. **The
+  call is refused unless the deployer's endpoint answers `allowed` for it.** The endpoint answers
+  `{ approvalId, outcome: allowed | pending | refused, reference }`.
+  - Archstone holds no approval state. Single use is the endpoint contract: the endpoint consumes
+    an `irreversible` approval in the operation that answers `allowed`.
+  - New denial reasons: `approval_pending`, `approval_refused`, `consent_pending` and
+    `consent_refused`.
+  - Every non-answer is `policy_unevaluatable`. That covers a 404, a timeout (`timeoutSeconds`,
+    default 10), a redirect (never followed), a body over 64 KiB, a malformed body and a wrong
+    echo.
+  - The record carries the presented id and the returned reference in
+    `status.decisionReferences`. With an audit sink, `archstone audit` lists an approval id that
+    appears on two executed records.
+  - A declared token with no gate refuses every call and `apply` warns `approval-gate-missing`.
+    `apply` errors when there is no `${VAR}` secret in an `Authorization` header, when the path
+    is templated, or when the URL is plain `http:` to anything but loopback.
+  - An `irreversible` gated capability with no principal is refused before any ask. No
+    `archstone serve` path carries a principal, so gated capabilities are served through the
+    embedded SDK or a host `resolveCaller`. Embedders may pass an `approvalResolver` with the same
+    request and answer shapes. `apply` and `doctor` no longer report either token as unenforced.
+    (#165)
+
+- **`archstone serve --http --host <addr>`, and the `ARCHSTONE_HTTP_HOST` env var
+  (`@archstone/cli`).** Chooses the listen address; the flag wins, an empty env var counts as unset,
+  and a `--host` with no address, given twice or written `--host=<addr>` stops the start. The
+  startup log now states the address actually bound, with the real port under `--port 0`, and warns
+  on a non-loopback one. A failure to listen (port in use, unknown address or host name) is one
+  line and exit 1.
+
+### Changed
+
+- **Breaking: a declared `human-approval` or `consent-required` token now refuses the call until
+  its binding has a gate.** A manifest that declares either token and has no `approval:` or
+  `consent:` block used to execute; every call is now refused, while `apply` only warns
+  (`approval-gate-missing`, `consent-gate-missing`). Add the gate before upgrading. An exhaustive
+  `switch` on the denial reason also needs the four new members: `approval_pending`,
+  `approval_refused`, `consent_pending` and `consent_refused`. A runtime older than this release
+  ignores a gate in a newer IR and executes, so upgrade the compiler, the runtime and
+  `@archstone/agent` together. (#165)
+
+- **Breaking: `archstone serve --http` now binds loopback by default (`@archstone/cli`).** It
+  listens on `127.0.0.1` instead of every interface. A client on the same host that connects to
+  `127.0.0.1` needs no change. If you reach the server from another host, through a container port
+  mapping, or over IPv6, say where to listen with `--host <addr>` or `ARCHSTONE_HTTP_HOST`: in a
+  container that is `--host 0.0.0.0` (publish the port as `-p 127.0.0.1:8787:8787` when a proxy on
+  the Docker host fronts it), and `--host ::1` for IPv6 loopback. A client whose `localhost` resolves
+  only to `::1` should connect to `127.0.0.1`, or the server should be run with `--host ::1`. The
+  server speaks plain HTTP, so terminate TLS in a reverse proxy or ingress in front of it.
+
 ## [0.36.0]
 
 ### Added
