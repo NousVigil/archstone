@@ -19,6 +19,10 @@ export const REPO_ROOT = resolve(SHOWCASE_DIR, "../..");
 export const MANIFEST_DIR = resolve(SHOWCASE_DIR, "manifest");
 export const VARIANT_DIR = resolve(SHOWCASE_DIR, "manifest-variants/misdeclared-pay");
 
+/** Per-test limit for a case that starts the CLI through `tsx`. A cold start transpiles in a new
+ *  process, which on a loaded machine can outlast vitest's 5000 ms default. */
+export const CLI_TEST_TIMEOUT_MS = 30_000;
+
 export type KeyLabel = "none" | "A" | "B" | "other";
 
 /** A tool call the scenario makes before its own, or (with `approve`) a person deciding an approval.

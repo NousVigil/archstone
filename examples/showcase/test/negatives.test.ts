@@ -29,6 +29,7 @@ import { toolDefinitions } from "@archstone/runtime";
 import { handle } from "../api/wanderlust-api.mjs";
 import { DEMO_KEY_A } from "../credentials.mjs";
 import {
+  CLI_TEST_TIMEOUT_MS,
   MANIFEST_DIR,
   REPO_ROOT,
   SHOWCASE_DIR,
@@ -424,7 +425,7 @@ describe("N-09 / AC-2.11: the mis-declared payment warns and does not block; the
       expect(f.severity).toBe("warning");
     });
     expect(r.stdout).toMatch(/ 0 error\(s\), 3 warning\(s\)/);
-  });
+  }, CLI_TEST_TIMEOUT_MS);
 
   async function payWith(arguments_: (captured: { bookingId: string; total: unknown; paymentQuote: string }) => Record<string, unknown>, advanceMinutes = 0) {
     const s = session();
@@ -579,7 +580,7 @@ describe("N-12 / AC-2.13: deprecated still works with a note; retired is refused
     const { declared, exposed, unlisted, notExposed } = doc.totals;
     expect(declared).toBe(doc.exposure.length);
     expect(exposed + unlisted + notExposed).toBe(declared);
-  });
+  }, CLI_TEST_TIMEOUT_MS);
 });
 
 describe("N-13 / AC-2.14, AC-2.15: a failing backend is an error, a wrong-typed price is a violation", () => {

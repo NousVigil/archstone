@@ -9,7 +9,7 @@
 // serve --http: same registry, served over real Streamable-HTTP instead of stdio —
 //        `@archstone/runtime/http`'s createHttpHandler (Web-standard Request/Response,
 //        bearer-token gated, shared with @archstone/agent/mcp's mcpHandler(), ADD-0008 D-3)
-//        behind a thin Node-http adapter. Blocks.
+//        behind a thin Node-http adapter. Listens on loopback unless `--host` says otherwise. Blocks.
 // verify: replay each bound capability's golden fixture against the LIVE backend
 //         and report a per-binding health status (ADD-18). The only command that
 //         makes a network call outside a real MCP invocation — on demand, never
@@ -33,6 +33,7 @@ import { writeFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { load } from "@archstone/schema";
 import { validateSemantics, compile, lintIR, diffIR, exposureOfIR, type IR, type IRDiff, type IRDiffEntry } from "@archstone/compiler";
 import { Registry, buildRegistry, serveStdio } from "@archstone/runtime";
@@ -53,6 +54,7 @@ import { diagnose, formatReport } from "./doctor";
 import { runAdoptCmd } from "./adopt";
 import { runRecordCmd } from "./record";
 import { formatExposure, totalsOf, type ExposureEntry } from "./exposure-report";
+import { hostArgIndexes, listenFailureMessage, listeningLines, missingDirHostError, resolveHttpHost } from "./http-bind";
 
 /** `archstone --version` is the first thing a human types after installing, and until this
  *  existed it printed the usage block and exited 2 — which reads as "broken install" at the
@@ -89,8 +91,10 @@ function printUsage(opts?: { toStderr?: boolean }): void {
       "       archstone verify <manifest-dir> [--json] [--sandbox] [--identity-map <file>]\n" +
       "         --sandbox: also replay `write`/`irreversible` fixtures — they are skipped by default,\n" +
       "         because a replay is a real invocation. Only for a backend you know is a sandbox tenant.\n" +
-      "       archstone serve [--http] <manifest-dir> [--port <n>] [--token <value>] [--identity-map <file>] [--sql-guc-prefix <prefix>]\n" +
+      "       archstone serve [--http] <manifest-dir> [--port <n>] [--host <addr>] [--token <value>] [--identity-map <file>] [--sql-guc-prefix <prefix>]\n" +
       "         bearer token (--http only): --token <value>, or the ARCHSTONE_HTTP_TOKEN env var (required — never serves open)\n" +
+      "         --host <addr> (--http only), or the ARCHSTONE_HTTP_HOST env var: address to listen on (default 127.0.0.1;\n" +
+      "         0.0.0.0 for all IPv4 interfaces). Plain HTTP only: terminate TLS in a reverse proxy or ingress\n" +
       "         --identity-map <file> / ARCHSTONE_IDENTITY_MAP: a JSON file mapping a resolved caller\n" +
       "         principal to sql session identity claims (ADR-0012) — required for any sql-bound capability\n" +
       "         to be invocable at all; absent means every sql invocation refuses (fail-closed)\n" +
@@ -276,7 +280,7 @@ function runBuild(dir: string, outPath: string | undefined): void {
   process.exit(0);
 }
 
-async function runServeHttp(dir: string, port: number, token: string | undefined, connectorOpts: ConnectorInvokeOptions | undefined): Promise<void> {
+async function runServeHttp(dir: string, host: string, port: number, token: string | undefined, connectorOpts: ConnectorInvokeOptions | undefined): Promise<void> {
   // Rule #7 / ADD-0008 R-5: fail closed before touching the network — a missing token is a
   // startup error, never a silently-open endpoint. `--token` wins over the env var if both
   // are set; createHttpHandler itself would also throw on empty, but checking here first
@@ -328,9 +332,22 @@ async function runServeHttp(dir: string, port: number, token: string | undefined
       endResponseQuietly(res, 500);
     });
   });
-  server.listen(port, () => {
-    console.error(`archstone: serving MCP over HTTP on http://localhost:${port}/ (bearer-token gated)`);
-  });
+  const refuseListen = (err: unknown): never => {
+    console.error(listenFailureMessage(err, host, port));
+    process.exit(1);
+  };
+  server.once("error", refuseListen);
+  try {
+    server.listen(port, host, () => {
+      server.off("error", refuseListen);
+      // The address actually bound, not the one asked for: a host name has been resolved by now,
+      // and `--port 0` has been given its real port.
+      const bound = server.address() as AddressInfo;
+      for (const line of listeningLines(bound.address, bound.port)) console.error(line);
+    });
+  } catch (err) {
+    refuseListen(err); // an out-of-range or non-numeric port throws here rather than emitting
+  }
 }
 
 /**
@@ -978,7 +995,7 @@ async function main(): Promise<void> {
   const identityMap = flagArg(argv, "--identity-map");
   const sqlGucPrefix = flagArg(argv, "--sql-guc-prefix");
 
-  const consumed = new Set<number>();
+  const consumed = new Set<number>(hostArgIndexes(argv));
   for (const f of [out, port, token, identityMap, sqlGucPrefix]) {
     if (f.idx !== -1) {
       consumed.add(f.idx);
@@ -993,10 +1010,22 @@ async function main(): Promise<void> {
     return;
   }
   const connectorOpts = resolveConnectorOptions(argv);
+  if (cmd === "serve" && !dir && http) {
+    const error = missingDirHostError(argv);
+    if (error) {
+      console.error(`archstone serve --http: ${error}`);
+      process.exit(1);
+    }
+  }
   if (cmd === "serve" && dir && http) {
     // Bearer token: --token wins over ARCHSTONE_HTTP_TOKEN if both are set (Rule #7 —
     // required, never defaults open).
-    await runServeHttp(dir, Number(port.value ?? 8787), token.value ?? process.env.ARCHSTONE_HTTP_TOKEN, connectorOpts);
+    const host = resolveHttpHost(argv, process.env.ARCHSTONE_HTTP_HOST);
+    if (!host.ok) {
+      console.error(`archstone serve --http: ${host.error}`);
+      process.exit(1);
+    }
+    await runServeHttp(dir, host.host, Number(port.value ?? 8787), token.value ?? process.env.ARCHSTONE_HTTP_TOKEN, connectorOpts);
     return; // blocks on the HTTP server
   }
   if (cmd === "serve" && dir) {

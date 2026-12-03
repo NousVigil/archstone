@@ -19,7 +19,8 @@ let output: string;
 beforeAll(() => {
   // No network, no API key: the model responses are recorded in the script itself.
   output = execFileSync(process.execPath, [demo], { encoding: "utf8", timeout: 60_000 });
-});
+  // Longer than the child's own limit above; the 10 s hook default would cut it short.
+}, 90_000);
 
 describe("#13: the extraction demo runs and shows all three outcomes", () => {
   it("ok — every declared field present", () => {
