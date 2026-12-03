@@ -1,4 +1,4 @@
-# The whole integration — 12 lines of business, zero HTTP.
+# The business side of the integration — zero HTTP.
 capability:
   id: tourism.search
   description: Find places to stay matching a traveler's destination, dates, party and budget.

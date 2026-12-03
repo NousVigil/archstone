@@ -28,8 +28,9 @@ Every ecosystem has one file developers recognize:
 
 ---
 
-## Two example companies (CDL 0.2)
+## Example manifests (CDL 0.2)
 
+- **`tourism/`** — the smallest one: the demo's single bound `tourism.search` capability.
 - **`booking/`** — the original tourism example, now on CDL 0.2 (`effect`, `failures`, `ref`).
 - **`bank/`** — the regulated-domain showcase: all three `effect` values, `failures`,
   `human-approval`, `lifecycle`, and `*.resource.yaml` Resource Definitions whose
@@ -40,7 +41,7 @@ Every ecosystem has one file developers recognize:
   to run end to end ([README](sql-reporting/README.md), and the
   [SQL connector guide](../../docs/guides/sql-connector.md) for each part); `apply` is offline.
 
-All manifests validate against the [schemas](../../packages/schema/schemas/) — 17/17, both valid-accept and invalid-reject checks pass.
+All manifests validate against the [schemas](../../packages/schema/schemas/).
 
 ```
 booking/                              bank/
@@ -68,21 +69,15 @@ booking/                              bank/
 
 This is the **catalog** — the company's promise to AI agents.
 
-### Deploy workflow (planned)
+### Compile a manifest
+
+`apply` takes the manifest directory, validates it and lowers it to IR. It is offline:
 
 ```bash
-# Validate all manifests in a company directory
-archstone validate ./booking/
-
-# Deploy company contract + capabilities to registry
-archstone apply ./booking/capabilities.yaml
-archstone apply ./booking/*.capability.yaml
-
-# Or apply entire directory
-archstone apply ./booking/
+archstone apply examples/manifests/booking
 ```
 
-Like `kubectl apply -f deployment.yaml` — but you start with `capabilities.yaml`.
+From a checkout of this repository: `pnpm apply examples/manifests/booking`.
 
 ---
 
