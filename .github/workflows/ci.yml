@@ -12,10 +12,10 @@ jobs:
     # A throwaway Postgres for the `*.integration.test.ts` suites that need a real database
     # (providers/sql, runtime's verify isolation test, and the CLI's `verify` end to end). This is
     # the CURRENT major (18); `postgres-compat` below runs the same suites against an older
-    # supported one. Locally those suites skip themselves when ARCHSTONE_TEST_PG_URL is unset, but
-    # under CI (GitHub sets CI=true) an unset URL or an unreachable server FAILS them — they are
-    # never silently skipped here. The credentials are container-local and exist only for this
-    # job — not a secret.
+    # supported one. Locally `pnpm test` starts its own container (scripts/with-test-postgres.mjs)
+    # and those suites skip if it cannot, but under CI (GitHub sets CI=true) an unset URL or an
+    # unreachable server FAILS them — they are never silently skipped here. The credentials are
+    # container-local and exist only for this job — not a secret.
     services:
       postgres:
         image: postgres:18
