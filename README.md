@@ -92,7 +92,7 @@ needs no checkout of this one
 | `archstone init <openapi>` | Draft a manifest from an OpenAPI document (or, with `--source postgres --dsn-env <VAR>`, from a Postgres catalog) |
 | `archstone apply <dir>` | Validate and compile to IR; `--exposure` lists what a model sees and what it never sees, and which capabilities are exposed, unlisted or not exposed (retired, unbound) |
 | `archstone build <dir>` | Write a portable IR artifact for embedding |
-| `archstone serve <dir>` | Serve MCP tools over stdio; `--http --token <t>` for HTTP |
+| `archstone serve <dir>` | Serve MCP tools over stdio; `--http` for bearer-gated plain HTTP on `127.0.0.1` (token in `ARCHSTONE_HTTP_TOKEN`; `--host <addr>` to listen elsewhere) |
 | `archstone verify <dir>` | Replay recorded fixtures against the live backend and report drift; `--json` for CI |
 | `archstone diff <before> <after>` | What changed for an agent between two declarations (built artifacts or manifest directories); exits 1 if a change is breaking |
 | `archstone doctor <dir>` | Offline pre-production checklist |
