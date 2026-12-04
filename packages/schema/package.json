@@ -29,7 +29,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./schemas/*.json": "./schemas/*.json"
   },
   "files": [
     "dist",

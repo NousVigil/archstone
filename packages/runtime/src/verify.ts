@@ -552,6 +552,21 @@ export interface ContractRecording {
    *  in the same call — which is what makes the two consistent by construction at the only
    *  point that writes them, and is what D-3's check later relies on. */
   shape?: ShapeMap;
+  /**
+   * The shape of the body a successful live call returned: key paths and JSON types, never
+   * values. Unlike `fingerprint` and `shape`, which are present only when there is a recording to
+   * write down, this is present whenever a successful response carried a body — including when
+   * the recording is then refused (`red`), so a caller can see what the provider actually sends
+   * and correct the mapping. Absent when nothing was sent, the request failed, or the body was
+   * empty. Keys are the provider's own and are reported as they are (ADR-0008 withholds values,
+   * not field names).
+   *
+   * Untrusted and unbounded: key names are exactly as the provider sent them, and neither their
+   * number, their length nor the nesting they spell out is limited here. A consumer must bound the
+   * map before storing or forwarding it, and must treat every name as untrusted input (never as
+   * markup, an instruction or a safe identifier).
+   */
+  observedShape?: ShapeMap;
   fixture?: GoldenFixture;
   /** Optional fields that came back absent or null. Real required/optional evidence — the
    *  caller may offer a loosening at the gate, and must never apply one silently: n=1 is not
@@ -641,6 +656,8 @@ export async function recordContract(
 
   const fingerprint = fingerprintShape(result.data);
   const shape = describeShape(result.data);
+  // Every outcome from here on followed a successful response, so each one carries it.
+  const observed = result.data === undefined ? base : { ...base, observedShape: shape };
   const fixture: GoldenFixture = {
     capabilityId: tool.id,
     recordedAt: (opts?.now ?? new Date()).toISOString(),
@@ -648,11 +665,11 @@ export async function recordContract(
   };
 
   const unchecked = passThroughRefusal(tool, resources);
-  if (unchecked) return { ...base, outcome: "red", detail: unchecked };
+  if (unchecked) return { ...observed, outcome: "red", detail: unchecked };
 
   if (!tool.response && !tool.extract) {
     // Nothing to validate against; the fingerprint is still a real, replayable fact.
-    return { ...base, outcome: "green", detail: "recorded — no response mapping to validate", fingerprint, shape, fixture };
+    return { ...observed, outcome: "green", detail: "recorded — no response mapping to validate", fingerprint, shape, fixture };
   }
 
   const mapped = applyResponseMapping(tool, result.data, resources);
@@ -662,7 +679,7 @@ export async function recordContract(
     // against reality. The loosening belongs at the gate, offered to a human, never applied
     // here: n=1 is not a classification.
     return {
-      ...base,
+      ...observed,
       outcome: "red",
       detail: `contract violation on the recorded response: ${violationDetail(mapped.missing ?? [], mapped.withheld, mapped.invalid)}`,
       ...(mapped.missing ? { missing: mapped.missing } : {}),
@@ -674,7 +691,7 @@ export async function recordContract(
     // KEEP NOTHING, as for a violation: `verify` reports any withheld value red, so this fixture
     // would fail its own first replay.
     return {
-      ...base,
+      ...observed,
       outcome: "red",
       detail: `not recorded: ${withheldDetail(mapped.withheld)}`,
       withheld: mapped.withheld,
@@ -683,7 +700,7 @@ export async function recordContract(
   }
   if (mapped.status === "degraded") {
     return {
-      ...base,
+      ...observed,
       outcome: "yellow",
       detail: `recorded, ${degradedDetail(mapped.degraded, mapped.invalid)}`,
       fingerprint,
@@ -692,5 +709,5 @@ export async function recordContract(
       ...(mapped.degraded ? { degraded: mapped.degraded } : {}),
     };
   }
-  return { ...base, outcome: "green", detail: "recorded — mapping OK", fingerprint, shape, fixture };
+  return { ...observed, outcome: "green", detail: "recorded — mapping OK", fingerprint, shape, fixture };
 }

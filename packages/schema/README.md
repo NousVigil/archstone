@@ -10,6 +10,11 @@ Capability Platform. This package is the first stage of the compiler pipeline
 [`@archstone/cli`](https://www.npmjs.com/package/@archstone/cli) instead of depending on
 this package directly.
 
+## Schema files
+
+The JSON Schemas themselves are exported, as `@archstone/schema/schemas/<name>.schema.json` — for
+example `@archstone/schema/schemas/cdl.schema.json`.
+
 ## License
 
 Apache-2.0
