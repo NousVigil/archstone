@@ -47,17 +47,20 @@ supported major (16). If `CI` is set and `ARCHSTONE_TEST_PG_URL` is not, or the 
 reached, the suites fail with a message saying so — a skipped suite reports green, and a guarantee
 nobody ran is not one.
 
-**Locally they are opt-in**: with `ARCHSTONE_TEST_PG_URL` unset they skip, with the reason in the
-suite's name, and `pnpm test` stays offline. To run them:
+**Locally, `pnpm test` starts the database itself** when Docker is running: a throwaway `postgres:18`
+container on a free port, removed when the run ends, however it ends. An image the run had to download
+is removed too; one you already have is left alone, so to avoid downloading it every time, pull it once
+beforehand:
 
 ```bash
-docker run -d --rm --name archstone-pg-it -e POSTGRES_PASSWORD=archstone -p 127.0.0.1:55432:5432 postgres:18
-ARCHSTONE_TEST_PG_URL=postgres://postgres:archstone@127.0.0.1:55432/postgres pnpm test
-docker stop archstone-pg-it
+docker pull postgres:18
 ```
 
-`pnpm test:postgres` builds and runs only the Postgres suites, which is what `postgres-compat` runs;
-to try the older major, start `postgres:16` instead.
+Without Docker those suites skip, with the reason in the suite's name, and everything else runs. To use
+a server of your own, set `ARCHSTONE_TEST_PG_URL` and Docker is not touched.
+
+`pnpm test:postgres` builds and runs only the Postgres suites, which is what `postgres-compat` runs. To
+try the older major, choose the image: `ARCHSTONE_TEST_PG_IMAGE=postgres:16 pnpm test:postgres`.
 
 The URL must be an admin (superuser) role: it is used only to create, and drop afterwards, a
 per-run database and the roles the tests connect as — never to run a provider call.

@@ -1,14 +1,14 @@
 // Real-Postgres fixture for the `*.integration.test.ts` suites (ADR-0012 D-3/D-4/D-7/D-9).
 //
-// Gated on ARCHSTONE_TEST_PG_URL: an ADMIN url (superuser in CI and in the documented local
-// container) used ONLY here, to create and drop the fixture. No provider call ever runs as it —
-// every invocation goes through a per-role DSN handed to the provider as `${ENV_VAR}`, exactly as
-// a deployment would.
+// Gated on ARCHSTONE_TEST_PG_URL: an ADMIN url (superuser in CI and in the local container
+// scripts/with-test-postgres.mjs starts) used ONLY here, to create and drop the fixture. No
+// provider call ever runs as it — every invocation goes through a per-role DSN handed to the
+// provider as `${ENV_VAR}`, exactly as a deployment would.
 //
-// Locally, unset, the suites are `describe.skip`ped and `pnpm test` stays offline. In CI (the `CI`
-// environment variable is set, as GitHub Actions does) they are MANDATORY: an unset URL, or a
-// server that cannot be reached, fails the suite with a message instead of skipping it — a
-// guarantee nobody ever ran is not a guarantee, and a silently skipped suite would report green.
+// Locally `pnpm test` sets it when Docker is running; unset, the suites are `describe.skip`ped. In
+// CI (the `CI` environment variable is set, as GitHub Actions does) they are MANDATORY: an unset
+// URL, or a server that cannot be reached, fails the suite with a message instead of skipping it —
+// a guarantee nobody ever ran is not a guarantee, and a silently skipped suite would report green.
 //
 // Isolation per run: a fresh database `archstone_it_<suffix>` and roles `archstone_it_<suffix>_*`
 // (roles are cluster-global, hence the suffix). `teardown()` drops both, so a failed run leaves
