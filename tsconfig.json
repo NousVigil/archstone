@@ -15,6 +15,7 @@
       "@archstone/runtime/connector": ["packages/runtime/src/connector.ts"],
       "@archstone/runtime/connector-rest": ["packages/runtime/src/connector-rest.ts"],
       "@archstone/provider-rest": ["providers/rest/src/index.ts"],
+      "@archstone/provider-rest/guarded-fetch": ["providers/rest/src/guarded-fetch.ts"],
       "@archstone/provider-sql": ["providers/sql/src/index.ts"]
     }
   },
