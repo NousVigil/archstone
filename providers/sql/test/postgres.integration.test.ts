@@ -351,7 +351,10 @@ describePostgres("invokeSql against a real Postgres", () => {
     expect(pool.idleCount).toBe(pool.totalCount); // the refused transaction was released, rolled back
   });
 
-  it("D-9 ruling 2: a name re-pointed at another database is judged on its own, and its refusal survives routing back", async () => {
+  // 30 s, not the default 5 s: this test creates and drops a database, and DROP DATABASE waits for
+  // an immediate checkpoint — server-wide, so as slow as the disk and whatever the other suites
+  // left dirty (6 s seen on a CI runner).
+  it("D-9 ruling 2: a name re-pointed at another database is judged on its own, and its refusal survives routing back", { timeout: 30_000 }, async () => {
     // A proxy alias moved to another database on the same server: same DSN, new database oid.
     // Database `<fixture>_b` has a table the runtime role owns (implicit grant intact), so layer 4
     // refuses there and nowhere else.
