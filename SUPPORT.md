@@ -26,10 +26,10 @@ manifest, and it keeps working with no relationship to us.
 
 | Line | Version | Status |
 |---|---|---|
-| Current | `0.37.x` | ✅ Supported · `main` |
-| Maintenance | `0.36.x` | ✅ Security and fail-closed fixes · `release/0.36.x`, cut when the first backport needs it |
-| LTS | `0.37.x` | 🟢 **Available for designation** under a support agreement — the current minor, so a line designated today starts at the newest code rather than one already superseded |
-| End of life | `≤ 0.35.x` | ⛔ |
+| Current | `0.38.x` | ✅ Supported · `main` |
+| Maintenance | `0.37.x` | ✅ Security and fail-closed fixes · `release/0.37.x`, cut when the first backport needs it |
+| LTS | `0.38.x` | 🟢 **Available for designation** under a support agreement — the current minor, so a line designated today starts at the newest code rather than one already superseded |
+| End of life | `≤ 0.36.x` | ⛔ |
 
 ---
 
