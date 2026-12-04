@@ -18,6 +18,42 @@ All notable changes to Archstone are documented here. Format loosely follows
 
 ## [Unreleased]
 
+## [0.38.0]
+
+### Added
+
+- **A guarded `fetch` for REST calls, in `@archstone/provider-rest/guarded-fetch` (Node only).**
+  `createGuardedFetch({ allowedHosts })` returns a function to pass as `InvokeOptions.fetchImpl`.
+  It contacts listed hosts only, checks the address it actually connects to (metadata and
+  link-local addresses are always refused; private ones need an exact entry), refuses redirects and
+  plain `http` to public addresses, and limits time and response size. A refusal reads
+  `request failed (<code>)`. The package root and `invokeRest`'s defaults are unchanged.
+
+- **`@archstone/runtime/http` exports `handleStatelessRequest(server, request)`,** the transport
+  half of `createHttpHandler`, for a host that puts its own access control in front of an MCP
+  server.
+
+- **`@archstone/runtime`: `recordContract` now reports `observedShape`.** Key paths and JSON types,
+  never values, of any successful response body, including when the recording is refused — so a
+  wrong mapping can be corrected against what the provider actually sent.
+
+- **`@archstone/schema` exports its JSON Schema files** as
+  `@archstone/schema/schemas/<name>.schema.json`.
+
+### Changed
+
+- **`@archstone/runtime`: the HTTP endpoint follows MCP's stateless profile more strictly.** It
+  accepts `POST` and `DELETE` and answers other methods with `405`, and it refuses a batch whose
+  request ids are not distinct, as MCP requires. MCP clients that follow the specification need
+  no change.
+
+### Fixed
+
+- **`@archstone/runtime`, `@archstone/agent`, `@archstone/cli`: the HTTP endpoint answers every
+  request.** This applies to `archstone serve --http`, `createHttpHandler` and `mcpHandler()`: each
+  request gets a complete response, and the response to a tool call that ran reports its outcome.
+  Upgrading is recommended for anyone serving over HTTP.
+
 ## [0.37.0]
 
 ### Added
