@@ -6,7 +6,7 @@
 // different isolate or a restart forgets it, and the agent then requests a new one). See README.md.
 import { Registry, createMcpServer, callTool, toolDefinitions, type CallResult } from "@archstone/runtime";
 import { InMemoryRateLimitCounter, type RateLimitCounter } from "@archstone/emitter-support";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { handleStatelessRequest } from "@archstone/runtime/http";
 import type { IR } from "@archstone/compiler";
 import ir from "./ir.generated.json";
 import scenarioDoc from "../../../showcase/scenarios.json";
@@ -146,12 +146,7 @@ export function createWorker(options: WorkerOptions = {}) {
       rateLimitCounter: counter,
     });
     // Stateless, JSON responses: a freshly built server per request has nothing to stream.
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    await server.connect(transport);
-    const res = await transport.handleRequest(request);
+    const res = await handleStatelessRequest(server, request);
     const out = new Response(res.body, res);
     out.headers.set("x-showcase-backend-calls", String(state.calls));
     out.headers.set("x-showcase-rate-limit", RATE_LIMIT_NOTE);

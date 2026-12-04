@@ -1,13 +1,17 @@
 // @archstone/runtime/http — Web-standard Streamable-HTTP transport (ADD-0008 #27)
 //
 // createMcpServer (fs-free, from ./server) + createHttpHandler, the one Streamable-HTTP
-// implementation D-3 asks for — shared by `archstone serve --http` and
+// implementation D-3 asks for (its transport half is handleStatelessRequest, for a host with an
+// access gate of its own) — shared by `archstone serve --http` and
 // @archstone/agent's `mcpHandler()` (both #29). Nothing reachable from this module imports
 // registry.ts's buildRegistry/@archstone/schema `load()` (the fs edge) or node:fs/node:path —
 // a consumer depending on this subpath alone stays fs-free without relying on a bundler's
 // nodejs_compat-style flag.
 
+import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { readRequestBody, requestBodyTooLargeMessage, DEFAULT_MAX_REQUEST_BODY_SIZE, MAX_BATCH_SIZE } from "@modelcontextprotocol/sdk/server/requestBody.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { CancelledNotificationSchema, ErrorCode, isJSONRPCRequest } from "@modelcontextprotocol/sdk/types.js";
 import type { Registry } from "@archstone/emitter-support";
 import type { CallerContext } from "@archstone/provider-rest";
 import { createMcpServer } from "./server";
@@ -67,6 +71,70 @@ export interface CreateHttpHandlerOptions {
   resolveCaller?: (request: Request) => CallerContext | undefined;
 }
 
+/** The code the MCP transport itself uses for an HTTP-level refusal. */
+const HTTP_REFUSAL = -32000;
+
+function jsonRpcError(status: number, code: number, message: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ jsonrpc: "2.0", error: { code, message }, id: null }, { status, headers });
+}
+
+/** Whether two JSON-RPC requests in `message`, a parsed request body, carry the same id. A batch
+ *  over the size limit is not examined: the transport refuses it whole. */
+function repeatsRequestId(message: unknown): boolean {
+  if (!Array.isArray(message) || message.length > MAX_BATCH_SIZE) return false;
+  const ids = message.filter(isJSONRPCRequest).map((request) => request.id);
+  return new Set(ids).size !== ids.length;
+}
+
+/**
+ * Serves one HTTP request over MCP's Streamable HTTP transport, stateless, with a JSON response.
+ * `server` must be freshly built and not yet connected. It does no authentication: that is the
+ * caller's to do first.
+ *
+ * Every HTTP request is answered, and each JSON-RPC request in it gets its own result or error:
+ *
+ * - Only `POST` and `DELETE` are served. No server-initiated stream is offered, since a server
+ *   that lives for one request has nothing to send on it; `405` is MCP's answer for that.
+ * - Request ids within one batch must be distinct, as MCP requires, so that every request can be
+ *   answered under its own. A batch that is not is refused before any of it runs.
+ * - A request that has been accepted runs to its end and reports its outcome: a backend call
+ *   that has started cannot be taken back, so its caller is told what it did.
+ *
+ * A `POST` body is read and parsed once, here: what is checked is what the transport runs.
+ */
+export async function handleStatelessRequest(server: Server, request: Request): Promise<Response> {
+  if (request.method !== "POST" && request.method !== "DELETE") {
+    return jsonRpcError(405, HTTP_REFUSAL, "Method not allowed.", { allow: "POST, DELETE" });
+  }
+
+  let parsedBody: unknown;
+  if (request.method === "POST") {
+    // Given `parsedBody`, the transport does not read the body, so its size limit is applied here.
+    try {
+      const body = await readRequestBody(request);
+      if (body.tooLarge) {
+        return jsonRpcError(413, HTTP_REFUSAL, requestBodyTooLargeMessage(DEFAULT_MAX_REQUEST_BODY_SIZE));
+      }
+      parsedBody = JSON.parse(body.text);
+    } catch {
+      return jsonRpcError(400, ErrorCode.ParseError, "Parse error: Invalid JSON");
+    }
+    if (repeatsRequestId(parsedBody)) {
+      return jsonRpcError(400, ErrorCode.InvalidRequest, "Invalid Request: request ids must be unique within a batch");
+    }
+  }
+
+  server.setNotificationHandler(CancelledNotificationSchema, () => {});
+  // Stateless: no sessionIdGenerator, no per-caller session/state at all. JSON responses
+  // (not SSE) — a freshly-built server per request has nothing to stream anyway.
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  await server.connect(transport);
+  return transport.handleRequest(request, { parsedBody });
+}
+
 /**
  * A mountable, Web-standard `(Request) => Promise<Response>` MCP endpoint, bearer-token
  * gated. A missing or wrong `Authorization: Bearer` header gets a bare 401 — no tool
@@ -121,14 +189,6 @@ export function createHttpHandler(
       caller,
       ...(callerResolutionFailed ? { callerResolutionFailed } : {}),
     };
-    const server = createMcpServer(registry, invoke);
-    // Stateless: no sessionIdGenerator, no per-caller session/state at all. JSON responses
-    // (not SSE) — a freshly-built server per request has nothing to stream anyway.
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined,
-      enableJsonResponse: true,
-    });
-    await server.connect(transport);
-    return transport.handleRequest(request);
+    return handleStatelessRequest(createMcpServer(registry, invoke), request);
   };
 }
